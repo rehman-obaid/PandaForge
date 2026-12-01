@@ -7,7 +7,7 @@
 
 <h3 align="center">
   <a href=https://discord.gg/7bf8Z9hhMK>PandaForge Discord</a> | 
-  <a href="">Panda3D Official Discord</a>
+  <a href=https://discord.gg/UyepRMm>Panda3D Official Discord</a>
 </h3>
 
 ## Prerequisites
