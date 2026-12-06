@@ -1,10 +1,6 @@
 import os
 import panda3d.core as p3d
-
-from pathlib import PureWindowsPath
-
 from direct.showbase.ShowBase import ShowBase
-
 from .mouse import Mouse
 from .scene_cam import SceneCamera
 from .geom_utils import GeomUtils
@@ -15,39 +11,16 @@ from .game_view import (
 )
 
 
-# constants
 EDITOR_MASK = p3d.BitMask32.bit(0)
 GAME_MASK = p3d.BitMask32.bit(1)
 
 
-# utility methods
-def get_ed_resources_path():
-    path = r"{0}/forge/resources".format(os.getcwd())
-    win_path = PureWindowsPath(path)
-    drive = win_path.drive.rstrip(':').lower()
-    return f"/{drive}/" + "/".join(win_path.parts[1:])
-
-def get_game_resources_path():
-    path = r"{0}/resources".format(os.getcwd())
-    win_path = PureWindowsPath(path)
-    drive = win_path.drive.rstrip(':').lower()
-    return f"/{drive}/" + "/".join(win_path.parts[1:])
-
-
-ed_res_path = get_ed_resources_path()
-game_res_path = get_game_resources_path()
-
-
 # PandaForge
 class Forge(ShowBase):
-    def __init__(self, game):
+    def __init__(self, game, ed_res_path, game_res_path):
         ShowBase.__init__(self)
         self.disableMouse()
-        
-        print(f"\nPandaForge Started...")
-        print(f"--Editor Resources path: {ed_res_path}")
-        print(f"--Game Resources path: {game_res_path}")
-        
+
         # add game resources search path to Panda3D's
         # models search path, otherwise Panda3D won't
         # be load resources from game resources path

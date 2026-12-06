@@ -60,9 +60,7 @@ class SceneCamera:
         up = self._cam_np.get_quat().get_up()
 
         # convert input into world movement
-        world_move = (
-            right * move_vec.get_x() + up * move_vec.get_z()
-        ) * scale;
+        world_move = (right * move_vec.get_x() + up * move_vec.get_z()) * scale;
 
         # move both camera and _target in same space
         self._cam_np.set_pos(self._cam_np.get_pos() + world_move);
