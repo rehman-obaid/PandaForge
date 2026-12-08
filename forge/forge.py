@@ -10,9 +10,12 @@ from .game_view import (
     GameViewDefaultSize
 )
 
+from .event import Observable
+
 
 EDITOR_MASK = p3d.BitMask32.bit(0)
 GAME_MASK = p3d.BitMask32.bit(1)
+EVENT_BUS = Observable()
 
 
 # PandaForge
@@ -108,11 +111,11 @@ class Forge(ShowBase):
         
         self._scene_cam.np.node().set_camera_mask(EDITOR_MASK)
         self._player_cam.node().set_camera_mask(GAME_MASK)
-        
+
         # =========== init other classes ===========
         self._mouse = Mouse()
         self._game = game(self)
-
+  
     def _on_button_down(self, evt):
         # print(f"Pressed: {evt}")
         
@@ -134,15 +137,18 @@ class Forge(ShowBase):
         elif (evt == "control-h"): self.hide_grid()
         
         # send event to game
-        self._game.on_event(evt, down=True)
+        EVENT_BUS.trigger("on_event", self._game, evt, True, False, False)
+        # self._game.on_event(evt, down=True)
 
     def _on_button_repeat(self, evt):
         # print(f"Pressed: {evt}-repeat")
-        self._game.on_event(evt, down=True, repeat=True)
+        EVENT_BUS.trigger("on_event", self._game, evt, True, False, True)
+        # self._game.on_event(evt, down=True, repeat=True)
 
     def _on_button_up(self, evt):
         # print(f"Pressed: {evt}-up")
-        self._game.on_event(evt, up=True)
+        EVENT_BUS.trigger("on_event", self._game, evt, False, True, False)
+        # self._game.on_event(evt, up=True)
 
     def _on_win_evt(self, win):
         self.windowEvent(win)  # defined in showbase
@@ -157,7 +163,8 @@ class Forge(ShowBase):
         self._scene_cam.on_win_event(aspect_ratio)
         self._view_axes.set_pos(win.get_x_size() - 50, 0, -50)
         self._player_cam.node().get_lens().set_aspect_ratio(aspect_ratio)
-        self._game.on_win_event(win, aspect_ratio)
+        EVENT_BUS.trigger("on_win_event", self._game, win, aspect_ratio)
+        # self._game.on_win_event(win, aspect_ratio)
 
     def _on_update(self, task):
         # update mouse
@@ -189,10 +196,7 @@ class Forge(ShowBase):
         
         # update direction reference axis
         self._grid_np.set_shader_input("camPos", self._scene_cam.np.get_pos())
-        
-        # update game
-        self._game.on_update(task)
-        
+
         # continue
         return task.cont
 

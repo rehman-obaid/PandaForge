@@ -102,24 +102,28 @@ def get_user_project():
 
         index = int(project_name[1:])
         
+        game_path = demo_path = None
+        
         if prefix.lower() == 'g' and index in USERS_PROJECTS:
             project_name = USERS_PROJECTS[index]
+            game_path = os.path.join(USER_PROJECTS_DIR, project_name)
         elif prefix.lower() == 'd' and index in DEMO_PROJECTS:
             project_name = DEMO_PROJECTS[index]
+            demo_path = os.path.join(DEMO_PROJECTS_DIR, project_name)
         else:
             __log(f"Invalid entry: No project found at {project_name}\n")
             continue
         
-        game_path = os.path.join(USER_PROJECTS_DIR, project_name)
-        demo_path = os.path.join(DEMO_PROJECTS_DIR, project_name)
-
-        if os.path.exists(game_path):
+        if game_path and os.path.exists(game_path):
             PROJECT_PATH = game_path
             PROJECT_NAME = project_name
             break
-        elif os.path.exists(demo_path):
+        elif demo_path and os.path.exists(demo_path):
             PROJECT_PATH = demo_path
             PROJECT_NAME = project_name
+            break
+        else:
+            __log(f"Unable to find project\n")
             break
 
 def import_game(game_path):
@@ -143,10 +147,10 @@ def import_game(game_path):
         __debug_err(f"Failed to import Game from '{game_file}'", exit=False)
         __debug_err(e, prefix="    Messsage: ")
 
-    if not hasattr(module, "Game"):
+    if not hasattr(module, "MyGame"):
         __debug_err(f"'{game_file}' does not define a 'Game' class.")
 
-    return module.Game  # return the class, not the module
+    return module.MyGame  # return the class, not the module
 
 
 if __name__ == "__main__":
@@ -158,12 +162,13 @@ if __name__ == "__main__":
     __log(f"Starting Project: {PROJECT_NAME}")
     
     ed_res_path = to_unix_path(os.getcwd(), "forge", "resources")
-    game_res_path = to_unix_path(PROJECT_PATH, "resources")
+    project_path = to_unix_path(PROJECT_PATH)
+    project_res_path = to_unix_path(PROJECT_PATH, "resources")
     
     print(f"\nPandaForge Started...")
-    print(f"    Editor Resources path: {ed_res_path}")
-    print(f"    Game Resources path: {game_res_path}\n")
-    
+    print(f"    Project Path: {project_path}")
+    print(f"    Project Resources Path: {project_res_path}\n")
+
     game = import_game(PROJECT_PATH)
-    forge = Forge(game, ed_res_path, game_res_path)
+    forge = Forge(game, ed_res_path, project_res_path)
     forge.run()
