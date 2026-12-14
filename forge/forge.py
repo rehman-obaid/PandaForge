@@ -1,13 +1,13 @@
-import os
 import panda3d.core as p3d
 from direct.showbase.ShowBase import ShowBase
-from .mouse import Mouse
+from .mouse import MouseData, Mouse
+from .forge_utils import ForgeUtils
 from .scene_cam import SceneCamera
 from .geom_utils import GeomUtils
 from .game_view import (
     GameViewStyle,
     GameViewSettings,
-    GameViewDefaultSize
+    GAME_VIEW_DEFAULT_SIZE
 )
 
 from .event import Observable
@@ -23,7 +23,7 @@ class Forge(ShowBase):
     def __init__(self, game, ed_res_path, game_res_path):
         ShowBase.__init__(self)
         self.disableMouse()
-
+        
         # add game resources search path to Panda3D's
         # models search path, otherwise Panda3D won't
         # be load resources from game resources path
@@ -31,7 +31,7 @@ class Forge(ShowBase):
         model_path.prependDirectory(ed_res_path)
         model_path.prependDirectory(game_res_path)
         
-        # =========== tasks and event handling ===========
+        # =========== event handling ===========
         # event handling
         self.buttonThrowers[0].node().setButtonDownEvent("btn_down")
         self.buttonThrowers[0].node().setButtonRepeatEvent("btn_repeat")
@@ -41,10 +41,7 @@ class Forge(ShowBase):
         self.accept("btn_down", self._on_button_down)
         self.accept("btn_repeat", self._on_button_repeat)
         self.accept("btn_up", self._on_button_up)
-        
-        # update task
-        self.taskMgr.add(self._on_update, "update_task")
-   
+
         # =========== editor view rendering ===========
         # pixel2d
         # This special root, pixel2d, uses units in pixels that are relative
@@ -59,9 +56,9 @@ class Forge(ShowBase):
         display_region.set_clear_color(p3d.LVecBase4(0, 0, 0, 1.0))
 
         # scene-camera
-        cam_np = Forge.create_cam(
+        cam_np = ForgeUtils.create_cam(
             "SceneCam",
-            Forge.create_prespective_lens(),
+            ForgeUtils.create_prespective_lens(),
             self.render,
             display_region
         )
@@ -73,8 +70,8 @@ class Forge(ShowBase):
         self._grid_np.reparent_to(self._scene_cam.np)
         self._grid_np.set_transparency(p3d.TransparencyAttrib.M_alpha)
 
-        grid_shader = p3d.Shader.load(
-            p3d.Shader.SL_GLSL, "shaders/grid.vert", "shaders/grid.frag"
+        grid_shader = p3d.Shader.load(p3d.Shader.SL_GLSL,
+            "shaders/grid.vert", "shaders/grid.frag"
         )
 
         self._grid_np.set_two_sided(True)
@@ -96,15 +93,15 @@ class Forge(ShowBase):
         self._scene_np = p3d.NodePath("SceneNP")
         self._scene_np.reparent_to(self.render)
 
-        self._game_dr = Forge.create_dr(
+        self._game_dr = ForgeUtils.create_dr(
             self.win,
             p3d.LColor(0.2, 0.2, 0.2, 1.0),
             p3d.LVecBase4f(0, 0.3, 0, 0.3)
         )
         
-        self._player_cam = Forge.create_cam(
+        self._player_cam = ForgeUtils.create_cam(
             "SceneCam",
-            Forge.create_prespective_lens(),
+            ForgeUtils.create_prespective_lens(),
             self._scene_np,
             self._game_dr
         )
@@ -112,13 +109,24 @@ class Forge(ShowBase):
         self._scene_cam.np.node().set_camera_mask(EDITOR_MASK)
         self._player_cam.node().set_camera_mask(GAME_MASK)
 
+        self._game_mouse_watcher = p3d.MouseWatcher()
+        self._game_mouse_watcher.setDisplayRegion(self._game_dr)
+
+        base.mouseWatcher.getParent().attachNewNode(self._game_mouse_watcher)
+        
         # =========== init other classes ===========
         self._mouse = Mouse()
-        self._game = game(self)
-  
-    def _on_button_down(self, evt):
-        # print(f"Pressed: {evt}")
+        self._mouse_data = MouseData()
+        self._game = game(self, self._player_cam)
+
+        # =========== tasks and updates ===========
+        self.taskMgr.add(self._on_update, "update_task")
         
+        # =========== set default values ===========
+        ForgeUtils.set_mouse_mode(self.win, p3d.WindowProperties.M_absolute)
+        self._mouse_data.set_mouse_mode(p3d.WindowProperties.M_absolute)
+  
+    def _on_button_down(self, evt):        
         # increment/decrement gameview size
         if (evt == "control-i"):
             self.increase_gameview_size()
@@ -138,17 +146,14 @@ class Forge(ShowBase):
         
         # send event to game
         EVENT_BUS.trigger("on_event", self._game, evt, True, False, False)
-        # self._game.on_event(evt, down=True)
 
     def _on_button_repeat(self, evt):
         # print(f"Pressed: {evt}-repeat")
         EVENT_BUS.trigger("on_event", self._game, evt, True, False, True)
-        # self._game.on_event(evt, down=True, repeat=True)
 
     def _on_button_up(self, evt):
         # print(f"Pressed: {evt}-up")
         EVENT_BUS.trigger("on_event", self._game, evt, False, True, False)
-        # self._game.on_event(evt, up=True)
 
     def _on_win_evt(self, win):
         self.windowEvent(win)  # defined in showbase
@@ -164,24 +169,35 @@ class Forge(ShowBase):
         self._view_axes.set_pos(win.get_x_size() - 50, 0, -50)
         self._player_cam.node().get_lens().set_aspect_ratio(aspect_ratio)
         EVENT_BUS.trigger("on_win_event", self._game, win, aspect_ratio)
-        # self._game.on_win_event(win, aspect_ratio)
 
-    def _on_update(self, task):
-        # update mouse
-        if self.mouseWatcherNode.hasMouse():
-            self._mouse._update(
-                self.mouseWatcherNode.get_mouse_x(),
-                self.mouseWatcherNode.get_mouse_y(),
+    def _on_update(self, task):        
+        # update mouse data
+        if self.mouseWatcherNode.has_mouse():
+            if self._mouse_data.is_relative_mode():   
+                self.win.move_pointer(
+                0,
+                round(self.win.get_x_size() / 2),
+                round(self.win.get_y_size() / 2)
+            )
+            
+            self._mouse_data.update(
                 True,
-                False
+                self.mouseWatcherNode.get_mouse_x(),
+                self.mouseWatcherNode.get_mouse_y()
             )
         else:
-            self._mouse._update(0, 0, False, False)
+            self._mouse_data.update(False, 0, 0)
+        
+        # update mouse
+        if self._mouse_data.has_mouse():            
+            self._mouse.update(self._mouse_data)
+        else:
+            self._mouse.update(self._mouse_data)
 
         # update camera
         self._scene_cam.update(
-            self._mouse._dx,
-            self._mouse._dy,
+            self._mouse.dx(),
+            self._mouse.dy(),
             self.is_btn_down("alt"),
             self.is_btn_down("control"),
             self.is_btn_down(p3d.MouseButton.one().get_index()),
@@ -202,13 +218,13 @@ class Forge(ShowBase):
 
     def hide_grid(self):
         self._grid_np.hide()
-        
+
     def show_grid(self):
         self._grid_np.show()
 
     def increase_gameview_size(self):
-        increment = (1.0 - GameViewDefaultSize) / 4.0
-        min_size = GameViewDefaultSize
+        increment = (1.0 - GAME_VIEW_DEFAULT_SIZE) / 4.0
+        min_size = GAME_VIEW_DEFAULT_SIZE
         
         self._gameview_settings.size = clamp(
             self._gameview_settings.size + increment, min_size, 1.0
@@ -217,8 +233,8 @@ class Forge(ShowBase):
         self.update_game_view(self._gameview_settings, self._game_dr)
 
     def decrease_game_view_size(self):
-        decrement = (1.0 - GameViewDefaultSize) / 4.0
-        min_size = GameViewDefaultSize
+        decrement = (1.0 - GAME_VIEW_DEFAULT_SIZE) / 4.0
+        min_size = GAME_VIEW_DEFAULT_SIZE
         
         self._gameview_settings.size = clamp(
             self._gameview_settings.size - decrement, min_size, 1.0
@@ -251,44 +267,16 @@ class Forge(ShowBase):
 
         # Update 3d and 2d display-regions
         dr3d.set_dimensions(left, right, bottom, top)
-        
+ 
     def set_gameview_style(self, style: GameViewStyle):
         self._gameview_settings.style = style
         self.update_game_view(self._gameview_settings, self._game_dr)
-        
+
     def is_btn_down(self, btn):
         return self.mouseWatcherNode.is_button_down(btn)
 
-    @property
-    def scene_np(self):
-        return self._scene_np
+    def mouse_data(self):
+        return self._mouse_data
 
-    def create_cam(name, lens, render, dr):
-        cam = p3d.Camera(name)
-        cam.set_lens(lens)
-        cam_np = p3d.NodePath(cam)
-        
-        if render is not None: cam_np.reparent_to(render)
-        if dr is not None: dr.set_camera(cam_np)
-        
-        return cam_np
-
-    def create_prespective_lens(near=0.05, far=1000, fov=60):
-        lens = p3d.PerspectiveLens()
-        lens.set_fov(fov)
-        lens.set_near_far(near, far)
-        return lens
-        
-    def create_ortho_lens(nnear=0.05, far=1000, film_size=p3d.LVecBase2i(2, 2)):
-        lens = p3d.OrthographicLens()
-        lens.set_film_size(film_size)
-        lens.set_near_far(near, far)
-        return lens
-
-    def create_dr(win, clear_color: p3d.LColor, size: p3d.LVecBase4f, cam=None):
-        dr = win.make_display_region(size)
-        dr.set_clear_color_active(True)
-        dr.set_clear_depth_active(True)
-        dr.set_clear_color(clear_color)
-        if cam: dr.set_camera(cam)
-        return dr
+    def game_dr(self):
+        return self._game_dr

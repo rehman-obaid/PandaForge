@@ -2,7 +2,7 @@ from enum import Enum
 from dataclasses import dataclass
 
 
-GameViewDefaultSize = 0.3
+GAME_VIEW_DEFAULT_SIZE = 0.3
 
 
 class GameViewStyle(Enum):
@@ -15,5 +15,5 @@ class GameViewStyle(Enum):
 
 @dataclass
 class GameViewSettings:
-    size: float = GameViewDefaultSize
+    size: float = GAME_VIEW_DEFAULT_SIZE
     style: GameViewStyle = GameViewStyle.BOTTOM_LEFT
