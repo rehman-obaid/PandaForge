@@ -101,7 +101,6 @@ def get_user_project():
             continue
 
         index = int(project_name[1:])
-        
         game_path = demo_path = None
         
         if prefix.lower() == 'g' and index in USERS_PROJECTS:
@@ -142,13 +141,14 @@ def import_game(game_path):
         module = importlib.util.module_from_spec(spec)
         # Register in sys.modules so dataclasses/pickle/relative imports work
         sys.modules["game"] = module
+        sys.path.insert(0, game_path)
         spec.loader.exec_module(module)
     except Exception as e:
         __debug_err(f"Failed to import Game from '{game_file}'", exit=False)
         __debug_err(e, prefix="    Messsage: ")
 
     if not hasattr(module, "MyGame"):
-        __debug_err(f"'{game_file}' does not define a 'Game' class.")
+        __debug_err(f"'{game_file}' does not define a 'MyGame' class.")
 
     return module.MyGame  # return the class, not the module
 
