@@ -1,6 +1,16 @@
 import panda3d.core as p3d
 
+
 class ForgeUtils:
+    def create_task(callback, task_name, sort=-1, priority=-1):
+        task_func = p3d.PythonTask(callback)
+        task_func.set_sort(sort)
+        task_func.set_priority(priority)
+        task_func.set_name(f"PandaForge_{task_name}")
+        task_mgr = p3d.AsyncTaskManager.get_global_ptr()
+        task_mgr.add(task_func)
+        return task_func
+
     def is_mouse_in_display_region(display_region, mouse_x, mouse_y):
         """
         Check if the mouse is within the given DisplayRegion.

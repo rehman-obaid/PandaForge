@@ -120,12 +120,17 @@ class Forge(ShowBase):
         self._game = game(self, self._player_cam)
 
         # =========== tasks and updates ===========
-        self.taskMgr.add(self._on_update, "update_task")
+        ForgeUtils.create_task(self._on_update, "forge-update")
         
         # =========== set default values ===========
+        # set Panda3d mouse mode to "absolute", relative and confined modes
+        # are handled manually
         ForgeUtils.set_mouse_mode(self.win, p3d.WindowProperties.M_absolute)
         self._mouse_data.set_mouse_mode(p3d.WindowProperties.M_absolute)
-  
+        
+        # register a cleanup function
+        self.finalExitCallbacks.append(self.cleanup)
+
     def _on_button_down(self, evt):        
         # increment/decrement gameview size
         if (evt == "control-i"):
@@ -215,6 +220,15 @@ class Forge(ShowBase):
 
         # continue
         return task.cont
+
+    def cleanup(self):
+        task_mgr = p3d.AsyncTaskManager.get_global_ptr()
+        for task in task_mgr.get_tasks():
+            if len(task.name) > 11 and task.name[:11] == "PandaForge_":
+                task_mgr.remove(task)
+
+        # for task in task_mgr.get_tasks():
+            # print(f"{task.name}: sort={task.getSort()}, priority={task.getPriority()}")
 
     def hide_grid(self):
         self._grid_np.hide()
