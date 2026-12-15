@@ -15,9 +15,10 @@ from forge import ForgeUtils
 
 
 class MyGame:
-    def __init__(self, app, player_cam):
+    def __init__(self, app):
         self._app = app  # showbase
-        self._player_cam = player_cam
+        self._render = app.game_render()
+        self._player_cam = app.player_cam()
 
         # create a update task
         ForgeUtils.create_task(self.on_update, "game-update")

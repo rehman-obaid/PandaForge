@@ -124,3 +124,28 @@ class ForgeUtils:
 
         win.request_properties(wp)
         return mouse_mode
+
+    def count_nodepaths(nodepath, include_root=False):
+        """Recursively counts lights, cameras, and other NodePaths under `nodepath`.
+
+        Returns:
+            tuple[int, int, int]: (num_lights, num_cameras, num_other_nodepaths)
+        """
+        lights, cameras, others = 0, 0, 0
+
+        if include_root:
+            node = nodepath.node()
+            if node.is_of_type(p3d.LightNode.get_class_type()):
+                lights = 1
+            elif node.is_of_type(p3d.Camera.get_class_type()):
+                cameras = 1
+            else:
+                others = 1
+
+        for child in nodepath.get_children():
+            c_lights, c_cameras, c_others = ForgeUtils.count_nodepaths(child, include_root=True)
+            lights += c_lights
+            cameras += c_cameras
+            others += c_others
+
+        return lights, cameras, others

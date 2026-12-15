@@ -117,10 +117,16 @@ class Forge(ShowBase):
         # =========== init other classes ===========
         self._mouse = Mouse()
         self._mouse_data = MouseData()
-        self._game = game(self, self._player_cam)
+        self._game = game(self)
 
         # =========== tasks and updates ===========
         ForgeUtils.create_task(self._on_update, "forge-update")
+        
+        # =========== scene debug info ===========
+        self._last_scene_np_children = -1
+        self._create_scene_info()
+        self._num_lights = 0
+        self._num_nps = 0
         
         # =========== set default values ===========
         # set Panda3d mouse mode to "absolute", relative and confined modes
@@ -131,24 +137,53 @@ class Forge(ShowBase):
         # register a cleanup function
         self.finalExitCallbacks.append(self.cleanup)
 
+    def _create_scene_info(self):
+        # Create TextNode
+        self._text_node = p3d.TextNode('debug_info')
+        self._text_node.set_text("PandaForge | 0 Lights | 0 NodePaths | 0 FPS")
+        self._text_node.set_align(p3d.TextNode.ALeft)
+        
+        self._text_np = self.aspect2d.attach_new_node(self._text_node)
+        self._text_np.set_scale(0.05)
+
+    def _update_scene_info(self, scene_state_changed=False):
+        # current FPS: get from global clock
+        fps = globalClock.get_average_frame_rate()
+        
+        if scene_state_changed:
+            # count num NodePaths
+            num_lights, num_cams, num_nps = ForgeUtils.count_nodepaths(self._scene_np)
+
+            # --- Format and update text ---
+            info = f"PandaForge | {num_lights} Lights | {num_nps} NodePaths | {fps:.1f} FPS"
+            self._text_node.set_text(info)
+            
+            self._num_lights = num_lights
+            self._num_nps = num_nps
+        else:
+            # --- Format and update text ---
+            info = f"PandaForge | {self._num_lights} Lights | {self._num_nps} NodePaths | {fps:.1f} FPS"
+            self._text_node.set_text(info)
+
     def _on_button_down(self, evt):        
         # increment/decrement gameview size
-        if (evt == "control-i"):
+        if evt == "control-i":
             self.increase_gameview_size()
-        elif (evt == "control-d"):
+        elif evt == "control-d":
             self.decrease_game_view_size()
-            
+        elif evt == "control-r":
+            self._scene_cam.reset()
+        elif evt == "control-g":
+            if self._grid_np.is_hidden(): self._grid_np.show()
+            else: self._grid_np.hide()
+
         # change gameview style
-        if (evt == "control-1"): self.set_gameview_style(GameViewStyle.BOTTOM_LEFT)
-        elif (evt == "control-2"): self.set_gameview_style(GameViewStyle.BOTTOM_RIGHT)
-        elif (evt == "control-3"): self.set_gameview_style(GameViewStyle.TOP_LEFT)
-        elif (evt == "control-4"): self.set_gameview_style(GameViewStyle.TOP_RIGHT)
-        elif (evt == "control-0"): self.set_gameview_style(GameViewStyle.CENTER)
-        
-        # show/hide grid
-        if (evt == "control-g"): self.show_grid()
-        elif (evt == "control-h"): self.hide_grid()
-        
+        if evt == "control-1": self.set_gameview_style(GameViewStyle.BOTTOM_LEFT)
+        elif evt == "control-2": self.set_gameview_style(GameViewStyle.BOTTOM_RIGHT)
+        elif evt == "control-3": self.set_gameview_style(GameViewStyle.TOP_LEFT)
+        elif evt == "control-4": self.set_gameview_style(GameViewStyle.TOP_RIGHT)
+        elif evt == "control-0": self.set_gameview_style(GameViewStyle.CENTER)
+
         # send event to game
         EVENT_BUS.trigger("on_event", self._game, evt, True, False, False)
 
@@ -172,10 +207,11 @@ class Forge(ShowBase):
 
         self._scene_cam.on_win_event(aspect_ratio)
         self._view_axes.set_pos(win.get_x_size() - 50, 0, -50)
+        self._text_np.set_pos(-aspect_ratio+0.015, 0, 0.945)  # top-left corner
         self._player_cam.node().get_lens().set_aspect_ratio(aspect_ratio)
         EVENT_BUS.trigger("on_win_event", self._game, win, aspect_ratio)
 
-    def _on_update(self, task):        
+    def _on_update(self, task):
         # update mouse data
         if self.mouseWatcherNode.has_mouse():
             if self._mouse_data.is_relative_mode():   
@@ -217,7 +253,14 @@ class Forge(ShowBase):
         
         # update direction reference axis
         self._grid_np.set_shader_input("camPos", self._scene_cam.np.get_pos())
-
+        
+        # update scene info
+        if self._scene_np.get_num_children() != self._last_scene_np_children:
+            self._last_scene_np_children = self._scene_np.get_num_children()
+            self._update_scene_info(scene_state_changed=True)
+        else:
+            self._update_scene_info(scene_state_changed=False)
+            
         # continue
         return task.cont
 
@@ -229,12 +272,6 @@ class Forge(ShowBase):
 
         # for task in task_mgr.get_tasks():
             # print(f"{task.name}: sort={task.getSort()}, priority={task.getPriority()}")
-
-    def hide_grid(self):
-        self._grid_np.hide()
-
-    def show_grid(self):
-        self._grid_np.show()
 
     def increase_gameview_size(self):
         increment = (1.0 - GAME_VIEW_DEFAULT_SIZE) / 4.0
@@ -267,7 +304,7 @@ class Forge(ShowBase):
         top_anchor = (style == GameViewStyle.TOP_LEFT or style == GameViewStyle.TOP_RIGHT)
         center = (style == GameViewStyle.CENTER)
 
-        if (center):
+        if center:
             left = 0.5 - width / 2.0
             right = 0.5 + width / 2.0
             bottom = 0.5 - height / 2.0
@@ -289,8 +326,7 @@ class Forge(ShowBase):
     def is_btn_down(self, btn):
         return self.mouseWatcherNode.is_button_down(btn)
 
-    def mouse_data(self):
-        return self._mouse_data
-
-    def game_dr(self):
-        return self._game_dr
+    def mouse_data(self): return self._mouse_data
+    def game_dr(self): return self._game_dr
+    def game_render(self): return self._scene_np
+    def player_cam(self): return self._player_cam
