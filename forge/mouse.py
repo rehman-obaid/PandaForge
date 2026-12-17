@@ -26,10 +26,11 @@ class MouseData:
         
     def toggle_relative_mouse(self):
         self._relative_mode = not self._relative_mode
+        return self._relative_mode
 
     def is_relative_mode(self):
         return self._relative_mode == True
-        
+
     def get_mode(self): return self._mouse_mode
     def get_mouse_x(self): return self._mouse_x
     def get_mouse_y(self): return self._mouse_y
@@ -57,6 +58,7 @@ class Mouse:
     _has_mouse = False
     _last_valid = False
     _is_relative_mode = False
+    _ignore_relative_frame = False
 
     def update(
         self,
@@ -82,18 +84,18 @@ class Mouse:
         if self._has_mouse:
             if is_relative:
                 if not self._is_relative_mode:
-                    # entering relative mode — reset state
-                    self._last_x = 0
-                    self._last_y = 0
-                    
+                    # Entering relative mode
+                    self._is_relative_mode = True
+                    self._ignore_relative_frame = True
                     self._dx = 0
                     self._dy = 0
-                    
-                    self._is_relative_mode = True
-                    self._last_valid = False
+                elif self._ignore_relative_frame:
+                    # Discard the first frame after entering relative mode
+                    self._dx = 0
+                    self._dy = 0
+                    self._ignore_relative_frame = False
                 else:
-                    # after recentering, watcher reports ~0,0
-                    # so current position IS the delta
+                    # Normal relative mouse movement
                     self._dx = mouse_x
                     self._dy = mouse_y
                     

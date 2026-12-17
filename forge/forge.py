@@ -165,9 +165,18 @@ class Forge(ShowBase):
             info = f"PandaForge | {self._num_lights} Lights | {self._num_nps} NodePaths | {fps:.1f} FPS"
             self._text_node.set_text(info)
 
-    def _on_button_down(self, evt):        
-        # increment/decrement gameview size
-        if evt == "control-i":
+    def _on_button_down(self, evt):
+        if evt == "control-c":
+            props = p3d.WindowProperties()
+            
+            if self._mouse_data.toggle_relative_mouse():
+                props.set_cursor_hidden(True)
+            else:
+                props.set_cursor_hidden(False)
+        
+            self.win.request_properties(props)
+   
+        elif evt == "control-i":
             self.increase_gameview_size()
         elif evt == "control-d":
             self.decrease_game_view_size()
@@ -210,11 +219,11 @@ class Forge(ShowBase):
         self._text_np.set_pos(-aspect_ratio+0.015, 0, 0.945)  # top-left corner
         self._player_cam.node().get_lens().set_aspect_ratio(aspect_ratio)
         EVENT_BUS.trigger("on_win_event", self._game, win, aspect_ratio)
-
+        
     def _on_update(self, task):
         # update mouse data
         if self.mouseWatcherNode.has_mouse():
-            if self._mouse_data.is_relative_mode():   
+            if self._mouse_data.is_relative_mode():
                 self.win.move_pointer(
                 0,
                 round(self.win.get_x_size() / 2),
